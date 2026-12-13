@@ -1,0 +1,72 @@
+name: Build Signed EchoLink Release APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-release-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Generate Release Keystore (Mohamed Tarek)
+        run: |
+          keytool -genkeypair -v \
+            -keystore app/release.keystore \
+            -alias echolink_release \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass "EchoLinkMT2026" \
+            -keypass "EchoLinkMT2026" \
+            -dname "CN=Mohamed Tarek, OU=Android Engineering, O=Mohamed Tarek, L=6th of October, ST=Giza, C=EG"
+
+      - name: Build Signed Release APK
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Prepare Release Artifact
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk dist/EchoLink-v1.0.0-release.apk
+          ls -lh dist/
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: EchoLink-v1.0.0-APK
+          path: dist/EchoLink-v1.0.0-release.apk
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: EchoLink v1.0.${{ github.run_number }}
+          body: |
+            ## EchoLink — Offline Live System Audio Sharing
+            **Developer:** Mohamed Tarek (محمد طارق)
+
+            ### Highlights
+            - Stream live system audio from any app (YouTube, TikTok, Reels, SoundCloud, local players, browser) to a nearby Android phone **100% offline** via Nearby Connections (Wi-Fi Direct P2P).
+            - Zero manual hotspot setup, zero mobile data required.
+            - Anti-drift low-latency audio engine with instant resync and software volume boost (up to 200%).
+            - Pure Black AMOLED (#000000) RTL Arabic interface with Material You Dynamic Color.
+          files: dist/EchoLink-v1.0.0-release.apk
